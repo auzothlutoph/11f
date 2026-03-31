@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sala 11F ajuda para atividades</title>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><text x='50%' y='50%' font-size='60' text-anchor='middle' dominant-baseline='middle' fill='%23FFD700' font-family='Arial' font-weight='bold'>11F</text></svg>">
+
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1e3c72, #2a5298); margin: 0; color: white; }
+    header { background: rgba(0,0,0,0.6); padding: 20px; text-align: center; font-size: 24px; font-weight: bold; }
+    .container { max-width: 900px; margin: auto; padding: 20px; }
+    .card { background: rgba(0,0,0,0.7); padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+    .btn { background: #00c853; border: none; padding: 8px 12px; color: white; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    textarea, select, input { width: 100%; padding: 10px; margin-top: 10px; border-radius: 8px; border: none; }
+    img { max-width: 100%; border-radius: 10px; margin-top: 10px; }
+    footer { position: fixed; bottom: 10px; left: 10px; font-size: 13px; opacity: 0.6; }
+    .date-box { display: flex; gap: 10px; }
+    #adminArea { display:none; }
+
+    #adminBtn { position: fixed; bottom: 15px; right: 15px; opacity: 0.6; font-size: 20px; z-index: 9999; background: rgba(0,0,0,0.5); border: none; color: white; padding: 10px; border-radius: 50%; cursor: pointer; }
+
+    #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px); background: #00c853; padding: 12px 20px; border-radius: 10px; opacity: 0; transition: 0.4s; }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden-file { display:none; }
+
+    .filter-box { margin-top:20px; background: rgba(0,0,0,0.5); padding:10px; border-radius:10px; }
+  </style>
+</head>
+
+<body>
+
+<header>Sala 11F ajuda para atividades</header>
+
+<div class="container">
+
+  <h3>Nova atividade</h3>
+
+  <select id="materia">
+    <option>Matemática</option>
+    <option>Português</option>
+    <option>Inglês</option>
+    <option>Geografia</option>
+    <option>História</option>
+    <option>Biologia</option>
+    <option>Ciências</option>
+    <option>Redação</option>
+    <option>Física</option>
+    <option>Educação Física</option>
+    <option>Artes</option>
+    <option>Filosofia</option>
+    <option>Química</option>
+    <option>Sociologia</option>
+  </select>
+
+  <div class="date-box">
+    <input type="number" id="dia" placeholder="Dia" oninput="validarDia()">
+    <input type="number" id="mes" placeholder="Mês" oninput="validarMes()">
+    <input type="text" value="2026" disabled>
+  </div>
+
+  <textarea id="pergunta" placeholder="Digite a atividade..."></textarea>
+  <textarea id="resposta" placeholder="Digite a resposta..."></textarea>
+
+  <input type="file" id="imagem" class="hidden-file" accept="image/*,.pdf,.doc,.docx">
+  <button class="btn" onclick="document.getElementById('imagem').click()">Selecionar arquivo</button>
+
+  <button class="btn" onclick="enviarPost()">Enviar para aprovação</button>
+
+  <div id="adminArea">
+    <h3>📥 Pendentes (admin)</h3>
+    <div id="pendentes"></div>
+  </div>
+
+  <div class="filter-box">
+    <h3>Filtrar atividades</h3>
+
+    <select id="filtroMateria">
+      <option value="">Todas matérias</option>
+      <option>Matemática</option>
+      <option>Português</option>
+      <option>Inglês</option>
+      <option>Geografia</option>
+      <option>História</option>
+      <option>Biologia</option>
+      <option>Ciências</option>
+      <option>Redação</option>
+      <option>Física</option>
+      <option>Educação Física</option>
+      <option>Artes</option>
+      <option>Filosofia</option>
+      <option>Química</option>
+      <option>Sociologia</option>
+    </select>
+
+    <div class="date-box">
+      <input type="number" id="filtroDia" placeholder="Dia" oninput="validarFiltroDia()">
+      <input type="number" id="filtroMes" placeholder="Mês" oninput="validarFiltroMes()">
+    </div>
+
+    <button class="btn" onclick="filtrarPosts()">Filtrar</button>
+  </div>
+
+  <h3>📚 Atividades</h3>
+  <div id="posts"></div>
+
+</div>
+
+<button id="adminBtn" onclick="loginAdmin()">⚙️</button>
+
+<div id="toast">Enviado!</div>
+
+<footer>Alisther Medeiros</footer>
+
+<script>
+let pendentes = [];
+let posts = [];
+let isAdmin = false;
+let cooldown = false;
+const senhaAdmin = "alexandrethebig007";
+
+function validarDia() {
+  const i = document.getElementById("dia");
+  if (i.value > 31) i.value = 31;
+  if (i.value < 1) i.value = 1;
+}
+
+function validarMes() {
+  const i = document.getElementById("mes");
+  if (i.value > 12) i.value = 12;
+  if (i.value < 1) i.value = 1;
+}
+
+function validarFiltroDia() {
+  const i = document.getElementById("filtroDia");
+  if (i.value > 31) i.value = 31;
+  if (i.value < 1) i.value = 1;
+}
+
+function validarFiltroMes() {
+  const i = document.getElementById("filtroMes");
+  if (i.value > 12) i.value = 12;
+  if (i.value < 1) i.value = 1;
+}
+
+function loginAdmin() {
+  const senha = prompt("Senha admin:");
+  if (senha === senhaAdmin) {
+    isAdmin = true;
+    document.getElementById("adminArea").style.display = "block";
+    renderPendentes();
+    renderPosts();
+  }
+}
+
+function mostrarToast(msg) {
+  const t = document.getElementById("toast");
+  t.innerText = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+function enviarPost() {
+  if (cooldown) { mostrarToast("Espera 5 segundos..."); return; }
+
+  const materia = document.getElementById("materia").value;
+  const pergunta = document.getElementById("pergunta").value;
+  const resposta = document.getElementById("resposta").value;
+  const dia = document.getElementById("dia").value;
+  const mes = document.getElementById("mes").value;
+  const file = document.getElementById("imagem").files[0];
+
+  if (!pergunta) { mostrarToast("Escreve a atividade"); return; }
+
+  if (file) {
+    const tiposPermitidos = ["image/", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+    const permitido = tiposPermitidos.some(t => file.type.startsWith(t));
+    if (!permitido) { mostrarToast("Arquivo não permitido!"); return; }
+  }
+
+  const data = `${dia}/${mes}/2026`;
+
+  function finalizar(post) {
+    pendentes.push(post);
+    cooldown = true;
+    mostrarToast("Enviado!");
+    setTimeout(() => cooldown = false, 5000);
+    if (isAdmin) renderPendentes();
+  }
+
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = e => finalizar({ materia, pergunta, resposta, data, imagem: e.target.result });
+    reader.readAsDataURL(file);
+  } else {
+    finalizar({ materia, pergunta, resposta, data, imagem: null });
+  }
+}
+
+function renderPendentes() {
+  const div = document.getElementById("pendentes");
+  div.innerHTML = "";
+
+  pendentes.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "card";
+
+    el.innerHTML = `
+      <strong>${p.materia}</strong>
+      <p>${p.data}</p>
+      <p>${p.pergunta}</p>
+      ${p.imagem ? `<img src="${p.imagem}">` : ""}
+      <button class="btn" onclick="aprovar(${i})">Aprovar</button>
+      <button class="btn" onclick="rejeitar(${i})">Rejeitar</button>
+    `;
+
+    div.appendChild(el);
+  });
+}
+
+function aprovar(i) {
+  posts.push(pendentes[i]);
+  pendentes.splice(i, 1);
+  renderPendentes();
+  renderPosts();
+}
+
+function rejeitar(i) {
+  pendentes.splice(i, 1);
+  renderPendentes();
+}
+
+function deletarPost(i) {
+  if (!isAdmin) return;
+  posts.splice(i,1);
+  renderPosts();
+}
+
+function renderPosts(lista = posts) {
+  const div = document.getElementById("posts");
+  div.innerHTML = "";
+
+  lista.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "card";
+
+    el.innerHTML = `
+      <strong>${p.materia}</strong>
+      <p>${p.data}</p>
+      <p>${p.pergunta}</p>
+      ${p.imagem ? `<img src="${p.imagem}">` : ""}
+      <button class="btn" onclick="this.nextElementSibling.style.display='block'">Ver resposta</button>
+      <p style="display:none;">${p.resposta}</p>
+      ${isAdmin ? `<button class='btn' onclick='deletarPost(${i})'>Apagar</button>` : ""}
+    `;
+
+    div.appendChild(el);
+  });
+}
+
+function filtrarPosts() {
+  const m = document.getElementById("filtroMateria").value.toLowerCase();
+  const d = document.getElementById("filtroDia").value;
+  const me = document.getElementById("filtroMes").value;
+
+  const filtrados = posts.filter(p => {
+    const [dia, mes] = p.data.split("/");
+    return (!m || p.materia.toLowerCase().includes(m)) && (!d || dia == d) && (!me || mes == me);
+  });
+
+  renderPosts(filtrados);
+}
+</script>
+
+</body>
+</html>
